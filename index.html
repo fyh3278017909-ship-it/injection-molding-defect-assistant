@@ -1472,7 +1472,7 @@ input[type="datetime-local"].field-input{padding-right:8px;font-family:var(--mon
 .method-note{display:inline-block;font-size:10.5px;color:#9a4a17;font-weight:650;margin-left:4px;white-space:normal}
 .source-legend{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;border:1px dashed var(--line-strong);border-radius:12px;background:rgba(251,252,250,.7)}
 .legend-badges{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
-.legend-item{display:inline-flex;align-items:center;gap:5px}
+.legend-item{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;max-width:100%}
 .legend-label{font-size:11.5px;color:var(--ink-2);font-weight:650}
 .legend-text{margin:0;font-size:11.5px;color:var(--muted);line-height:1.6;word-break:break-word}
 .method-note-box{font-size:12.5px;line-height:1.65}
@@ -1494,7 +1494,7 @@ input[type="datetime-local"].field-input{padding-right:8px;font-family:var(--mon
 .data-points li{position:relative;padding-left:14px;font-size:12.5px;color:var(--muted);line-height:1.6;word-break:break-word}
 .data-points li::before{content:"·";position:absolute;left:2px;color:var(--accent);font-weight:900}
 .data-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.data-note{font-size:12px;color:var(--muted);line-height:1.6;margin-top:8px}
+.data-note{font-size:12px;color:var(--muted);line-height:1.6;margin-top:8px;overflow-wrap:anywhere;word-break:break-word}
 .selfcheck-panel{margin-top:12px;min-width:0}
 .selfcheck-summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);margin-bottom:8px}
 .selfcheck-summary.all-pass{border-color:#bfdccf;background:#eef7f2}
@@ -1643,10 +1643,11 @@ input[type="datetime-local"].field-input{padding-right:8px;font-family:var(--mon
 
 /* ---------- Responsive ---------- */
 @media (max-width:1020px){
-  /* OBS-NAV 修复：窄屏底部导航补 evidence / quickref / about 三入口，共 10 项；360px 下每项约 36px，标签 2 字（10px）可容纳 */
+  /* 窄屏底部导航 10 项；数据入口保持完整标签「数据与备份」，360px 下折成两行 */
   .bottom-nav{grid-template-columns:repeat(10,minmax(0,1fr))!important}
   .bnav-item{font-size:10px;padding-left:0;padding-right:0;gap:1px}
   .bnav-item svg{width:20px;height:20px}
+  .bnav-long{display:inline-block;max-width:100%;white-space:normal;word-break:break-all;line-height:1.05;text-align:center;letter-spacing:0}
 }
 @media (max-width:400px){
   .bnav-item{font-size:9.5px;letter-spacing:-.2px}
@@ -1824,7 +1825,7 @@ input[type="datetime-local"].field-input{padding-right:8px;font-family:var(--mon
     </button>
     <button type="button" class="bnav-item" data-nav="data">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5"/></svg>
-      <span>数据</span>
+      <span class="bnav-long">数据与备份</span>
     </button>
     <button type="button" class="bnav-item" data-nav="evidence">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="6" cy="18" r="2"/><path d="M11 6h9M11 12h9M11 18h9"/></svg>
@@ -7932,7 +7933,7 @@ function recordTierBadge(rec) {
 function sourceLegendHTML() {
   return `<div class="source-legend" id="source-legend" data-source-legend aria-label="来源分层图例">
     <div class="legend-badges">
-      ${SOURCE_TIERS.map(t => `<span class="legend-item">${tierBadge(t.tier)}<span class="legend-label">${esc(t.hint)}</span></span>`).join('')}
+      ${SOURCE_TIERS.map(t => `<span class="legend-item">${tierBadge(t.tier)}<span class="legend-label">${esc(t.hint)}</span>${t.tier === 'method' ? methodNoteInline() : ''}</span>`).join('')}
     </div>
     <p class="legend-text">${esc(SOURCE_LEGEND_TEXT)}</p>
   </div>`;
@@ -8001,13 +8002,17 @@ function buildDataEnvelope() {
 /* ---------- Import validation (pure) ---------- */
 function detectLegacyShape(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
-  if (obj.schemaVersion === 'opc-imdefect-data/0.4') return { version: '0.4', records: Array.isArray(obj.data && obj.data.records) ? obj.data.records : (Array.isArray(obj.data) ? obj.data : []) };
+  if (obj.schemaVersion === 'opc-imdefect-data/0.4') {
+    const recs = Array.isArray(obj.data && obj.data.records)
+      ? obj.data.records
+      : (Array.isArray(obj.records) ? obj.records : (Array.isArray(obj.data) ? obj.data : []));
+    return { version: '0.4', records: recs };
+  }
   if (obj.schemaVersion === 'opc-imdefect-data/0.5') return null;
   if (typeof obj.version === 'number' && Array.isArray(obj.records)) {
     if (obj.version === 3) return { version: '0.4', records: obj.records };
     if (obj.version === 2) return { version: '0.2', records: obj.records };
   }
-  if (Array.isArray(obj.records) && obj.schemaVersion == null) return { version: '0.2', records: obj.records };
   return null;
 }
 function failResult(message, extra) {
@@ -8209,7 +8214,7 @@ function runSelfCheck() {
   const seedN = state.history.filter(r => r.mode === 'seed').length;
   const userN = total - seedN;
   const eff = state.history.filter(isEffectiveExperience).length;
-  add('SC03', '记录总数 / 用户 / 种子 / 有效经验', total >= 0, `总计 ${total} / 用户 ${userN} / 种子 ${seedN} / 有效经验 ${eff}`);
+  add('SC03', '记录总数 / 用户 / 种子 / 有效经验', total === userN + seedN && eff >= 0 && eff <= total, `总计 ${total} / 用户 ${userN} / 种子 ${seedN} / 有效经验 ${eff}`);
 
   const ids = state.history.map(recKey);
   const uniq = new Set(ids).size;
@@ -8425,7 +8430,7 @@ function renderDataView() {
   const bs = backupStatus();
   const favN = state.history.filter(r => r.favorite).length;
   const backupHtml = bs.need
-    ? `<div class="notice warn" id="backup-status" role="status"><strong>${bs.lastBackupAt ? `超过 ${BACKUP_STALE_DAYS} 天未备份` : '尚未备份'}：</strong>${esc(bs.text)} <button type="button" class="btn accent sm" data-action="export-data-json">导出全量数据</button></div>`
+    ? `<div class="notice warn" id="backup-status" role="status"><strong>${esc(bs.text)}</strong> <button type="button" class="btn accent sm" data-action="export-data-json">导出全量数据</button></div>`
     : `<div class="notice ok" id="backup-status" role="status"><strong>备份状态：</strong>${esc(bs.lastBackupAt ? '上次备份 ' + fmtDateTime(bs.lastBackupAt) : '暂无用户记录，无需提醒；录入用户记录后请及时导出。')}${bs.lastBackupAt ? ' <button type="button" class="btn ghost sm" data-action="export-data-json">再次导出全量数据</button>' : ''}</div>`;
   return `<div class="page-enter data-view">
     <div class="page-head">
@@ -8473,7 +8478,7 @@ function renderDataView() {
     <section class="panel data-card">
       <div class="closure-subhead"><h4>来源分层图例</h4><span class="badge neutral">三层</span></div>
       ${sourceLegendHTML()}
-      <p class="data-note">本页导出的 JSON 是机器可读备份；给人看的报告请用排查报告页的「导出 TXT」。</p>
+      <p class="data-note">数据来源：Universidad de León（DOI 10.5281/zenodo.20309380）与 SKZ / Fraunhofer IPA ProBayes（DOI 10.23728/b2share.4c5692b886db419180f716acf895bf06），均为 CC BY 4.0；本项目仅做配对配置推导，未修改原始数据。本页导出的 JSON 是机器可读备份；给人看的报告请用排查报告页的「导出 TXT」。</p>
     </section>
   </div>`;
 }
@@ -8872,18 +8877,10 @@ function confirmImportData() {
 
 function runSelfCheckUI() {
   state.selfCheck = runSelfCheck();
-  const host = document.getElementById('selfcheck-panel');
-  if (host) host.innerHTML = renderSelfCheckPanelHTML();
-  // If user is on a view without the panel (e.g., header button from about page), re-render that view
-  if (!host) render({});
+  // 重新渲染当前视图，使 #selfcheck-panel、标题旁计数与导出按钮状态同步（render 同步执行）
+  render({});
   const sc = state.selfCheck;
   toast(sc.summary.failed ? `自检完成：${sc.summary.passed} / ${sc.summary.total} 通过，${sc.summary.failed} 项未通过` : `自检完成：${sc.summary.passed} / ${sc.summary.total} 全部通过`, sc.summary.failed ? 'error' : '');
-  // re-sync export button state
-  document.querySelectorAll('[data-action="export-evidence-json"]').forEach(btn => { btn.disabled = false; });
-  document.querySelectorAll('.closure-subhead .badge, #about-selfcheck-title + .badge').forEach(b => {});
-  if (state.view === 'data' || state.view === 'about') {
-    // update header badge count if needed (cheap re-render)
-  }
 }
 function exportEvidenceJson() {
   if (!state.selfCheck) state.selfCheck = runSelfCheck();
@@ -10634,7 +10631,7 @@ function reviewSummaryHTML(rv, label) {
       <span class="badge ${resultCls}">试模：${esc(reviewResultLabel(rv.result))}</span>
       <span class="badge ${qcCls}">质检：${esc(reviewQcLabel(rv.qc))}</span>
       ${rv.autoClosed ? '<span class="badge primary">复核通过 · 自动关闭</span>' : ''}
-      ${rv.result === 'gone' && rv.qc === 'pass' && !rv.autoClosed ? '<span class="badge warning">观察中</span>' : ''}
+      ${rv.result === 'gone' && rv.qc === 'pass' && !rv.autoClosed && rv.observeHours > 0 ? '<span class="badge warning">观察中</span>' : ''}
       <span class="rv-time">${esc(fmtDateTime(rv.at))}</span>
     </div>
     ${obsTxt ? `<div class="rv-meta">${obsTxt}</div>` : ''}
@@ -11183,7 +11180,7 @@ function saveReview() {
   rec.recur = !!rec.recur || result !== 'gone';
   rec.updatedAt = now;
   if (autoClose) {
-    pushStepLog(rec, prevStatus, 'closed', '系统', '试模复核合格 + 观察窗已满 · 自动关闭', now);
+    pushStepLog(rec, 'reverify', 'closed', '系统', '试模复核合格 + 观察窗已满 · 自动关闭', now);
   } else if (pass) {
     pushStepLog(rec, prevStatus, 'reverify', '复核人', `复核合格，观察窗未满（至 ${observeUntil ? fmtDateTime(observeUntil) : '—'}）`, atIso);
   } else {
@@ -11367,6 +11364,7 @@ function saveManualRecord() {
   const now = new Date().toISOString();
   const rec = {
     id: makeUniqueRecordId(new Date(createdAtIso)),
+    recordId: makeNewRecordId(new Date(createdAtIso)),
     createdAt: createdAtIso,
     updatedAt: now,
     mode: 'manual',
